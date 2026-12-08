@@ -1,0 +1,128 @@
+[INFO] Scanning for projects...
+[INFO] ------------------------------------------------------------------------
+[INFO] Reactor Build Order:
+[INFO] 
+[INFO] shop-pricing-parent                                                [pom]
+[INFO] pricing                                                            [jar]
+[INFO] billing                                                            [jar]
+[INFO] 
+[INFO] --------------------< com.acme:shop-pricing-parent >--------------------
+[INFO] Building shop-pricing-parent 1.0.0                                 [1/3]
+[INFO]   from pom.xml
+[INFO] --------------------------------[ pom ]---------------------------------
+[INFO] 
+[INFO] --- jacoco:0.8.16:prepare-agent (default-cli) @ shop-pricing-parent ---
+[INFO] argLine set to -javaagent:C:\\Users\\dev\\.m2\\repository\\org\\jacoco\\org.jacoco.agent\\0.8.16\\org.jacoco.agent-0.8.16-runtime.jar=destfile=C:\\Users\\dev\\AppData\\Local\\Temp\\testgap-capture-ft6w0b9z\\jacoco-run\\target\\jacoco.exec
+[INFO] 
+[INFO] --- jacoco:0.8.16:report (default-cli) @ shop-pricing-parent ---
+[INFO] Skipping JaCoCo execution due to missing execution data file.
+[INFO] 
+[INFO] --------------------------< com.acme:pricing >--------------------------
+[INFO] Building pricing 1.0.0                                             [2/3]
+[INFO]   from pricing\pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- jacoco:0.8.16:prepare-agent (default-cli) @ pricing ---
+[INFO] argLine set to -javaagent:C:\\Users\\dev\\.m2\\repository\\org\\jacoco\\org.jacoco.agent\\0.8.16\\org.jacoco.agent-0.8.16-runtime.jar=destfile=C:\\Users\\dev\\AppData\\Local\\Temp\\testgap-capture-ft6w0b9z\\jacoco-run\\pricing\\target\\jacoco.exec
+[INFO] 
+[INFO] --- resources:3.3.1:resources (default-resources) @ pricing ---
+[INFO] skip non existing resourceDirectory C:\Users\dev\AppData\Local\Temp\testgap-capture-ft6w0b9z\jacoco-run\pricing\src\main\resources
+[INFO] 
+[INFO] --- compiler:3.13.0:compile (default-compile) @ pricing ---
+[INFO] Recompiling the module because of changed source code.
+[INFO] Compiling 8 source files with javac [debug release 17] to target\classes
+[INFO] 
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ pricing ---
+[INFO] skip non existing resourceDirectory C:\Users\dev\AppData\Local\Temp\testgap-capture-ft6w0b9z\jacoco-run\pricing\src\test\resources
+[INFO] 
+[INFO] --- compiler:3.13.0:testCompile (default-testCompile) @ pricing ---
+[INFO] Recompiling the module because of changed dependency.
+[INFO] Compiling 5 source files with javac [debug release 17] to target\test-classes
+[INFO] 
+[INFO] --- surefire:3.5.2:test (default-test) @ pricing ---
+[INFO] Using auto detected provider org.apache.maven.surefire.junitplatform.JUnitPlatformProvider
+[INFO] 
+[INFO] -------------------------------------------------------
+[INFO]  T E S T S
+[INFO] -------------------------------------------------------
+[INFO] Running com.acme.pricing.AuditServiceTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.309 s -- in com.acme.pricing.AuditServiceTest
+[INFO] Running com.acme.pricing.CouponTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.005 s -- in com.acme.pricing.CouponTest
+[INFO] Running com.acme.pricing.PriceCalculatorTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.005 s -- in com.acme.pricing.PriceCalculatorTest
+[INFO] Running com.acme.pricing.ShippingRulesTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.007 s -- in com.acme.pricing.ShippingRulesTest
+[INFO] Running com.acme.pricing.TestSmellsSampleTest
+[WARNING] Tests run: 6, Failures: 0, Errors: 0, Skipped: 1, Time elapsed: 0.036 s -- in com.acme.pricing.TestSmellsSampleTest
+[INFO] 
+[INFO] Results:
+[INFO] 
+[WARNING] Tests run: 13, Failures: 0, Errors: 0, Skipped: 1
+[INFO] 
+[INFO] 
+[INFO] --- jacoco:0.8.16:report (default-cli) @ pricing ---
+[INFO] Loading execution data file C:\Users\dev\AppData\Local\Temp\testgap-capture-ft6w0b9z\jacoco-run\pricing\target\jacoco.exec
+[INFO] Analyzed bundle 'pricing' with 7 classes
+[INFO] 
+[INFO] --------------------------< com.acme:billing >--------------------------
+[INFO] Building billing 1.0.0                                             [3/3]
+[INFO]   from billing\pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- jacoco:0.8.16:prepare-agent (default-cli) @ billing ---
+[INFO] argLine set to -javaagent:C:\\Users\\dev\\.m2\\repository\\org\\jacoco\\org.jacoco.agent\\0.8.16\\org.jacoco.agent-0.8.16-runtime.jar=destfile=C:\\Users\\dev\\AppData\\Local\\Temp\\testgap-capture-ft6w0b9z\\jacoco-run\\billing\\target\\jacoco.exec
+[INFO] 
+[INFO] --- resources:3.3.1:resources (default-resources) @ billing ---
+[INFO] skip non existing resourceDirectory C:\Users\dev\AppData\Local\Temp\testgap-capture-ft6w0b9z\jacoco-run\billing\src\main\resources
+[INFO] 
+[INFO] --- compiler:3.13.0:compile (default-compile) @ billing ---
+[INFO] Recompiling the module because of changed source code.
+[INFO] Compiling 1 source file with javac [debug release 17] to target\classes
+[INFO] 
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ billing ---
+[INFO] skip non existing resourceDirectory C:\Users\dev\AppData\Local\Temp\testgap-capture-ft6w0b9z\jacoco-run\billing\src\test\resources
+[INFO] 
+[INFO] --- compiler:3.13.0:testCompile (default-testCompile) @ billing ---
+[INFO] Recompiling the module because of changed dependency.
+[INFO] Compiling 1 source file with javac [debug release 17] to target\test-classes
+[INFO] 
+[INFO] --- surefire:3.5.2:test (default-test) @ billing ---
+[INFO] Using auto detected provider org.apache.maven.surefire.junit4.JUnit4Provider
+[INFO] 
+[INFO] -------------------------------------------------------
+[INFO]  T E S T S
+[INFO] -------------------------------------------------------
+[INFO] Running com.acme.billing.InvoiceFormatterTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.066 s -- in com.acme.billing.InvoiceFormatterTest
+[INFO] 
+[INFO] Results:
+[INFO] 
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] 
+[INFO] 
+[INFO] --- jacoco:0.8.16:report (default-cli) @ billing ---
+[INFO] Skipping JaCoCo execution due to missing execution data file.
+[INFO] ------------------------------------------------------------------------
+[INFO] Reactor Summary for shop-pricing-parent 1.0.0:
+[INFO] 
+[INFO] shop-pricing-parent ................................ SUCCESS [  0.252 s]
+[INFO] pricing ............................................ SUCCESS [  4.234 s]
+[INFO] billing ............................................ SUCCESS [  0.544 s]
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  5.247 s
+[INFO] Finished at: 2026-12-08T23:20:17+05:30
+[INFO] ------------------------------------------------------------------------
+
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::staticFieldBase has been called by com.google.inject.internal.aop.HiddenClassDefiner (file:/D:/Build_Software_ANT_MAVEN/apache-maven-3.9.11-bin/apache-maven-3.9.11/lib/guice-5.1.0-classes.jar)
+WARNING: Please consider reporting this to the maintainers of class com.google.inject.internal.aop.HiddenClassDefiner
+WARNING: sun.misc.Unsafe::staticFieldBase will be removed in a future release
+Mockito is currently self-attaching to enable the inline-mock-maker. This will no longer work in future releases of the JDK. Please add Mockito as an agent to your build as described in Mockito's documentation: https://javadoc.io/doc/org.mockito/mockito-core/latest/org.mockito/org/mockito/Mockito.html#0.3
+Java HotSpot(TM) 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+WARNING: A Java agent has been loaded dynamically (C:\Users\dev\.m2\repository\net\bytebuddy\byte-buddy-agent\1.18.17\byte-buddy-agent-1.18.17.jar)
+WARNING: If a serviceability tool is in use, please run with -XX:+EnableDynamicAgentLoading to hide this warning
+WARNING: If a serviceability tool is not in use, please run with -Djdk.instrument.traceUsage for more information
+WARNING: Dynamic loading of agents will be disallowed by default in a future release

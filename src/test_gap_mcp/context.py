@@ -66,7 +66,7 @@ class Settings:
     jacoco_version: str = "0.8.16"
     pit_version: str = "1.30.2"
     pit_junit5_version: str = "1.2.3"
-    descartes_version: str = "1.3.34"
+    descartes_version: str = "1.3.4"
     build_timeout: int = 3600
     max_jobs: int = 1
     keep_workcopies: int = 5
@@ -95,7 +95,7 @@ class Settings:
             jacoco_version=os.environ.get("TESTGAP_JACOCO_VERSION", "").strip() or "0.8.16",
             pit_version=os.environ.get("TESTGAP_PIT_VERSION", "").strip() or "1.30.2",
             pit_junit5_version=os.environ.get("TESTGAP_PIT_JUNIT5_VERSION", "").strip() or "1.2.3",
-            descartes_version=os.environ.get("TESTGAP_DESCARTES_VERSION", "").strip() or "1.3.34",
+            descartes_version=os.environ.get("TESTGAP_DESCARTES_VERSION", "").strip() or "1.3.4",
             build_timeout=_env_int("TESTGAP_BUILD_TIMEOUT", 3600, minimum=1),
             max_jobs=_env_int("TESTGAP_MAX_JOBS", 1, minimum=1),
             keep_workcopies=_env_int("TESTGAP_KEEP_WORKCOPIES", 5, minimum=1),
