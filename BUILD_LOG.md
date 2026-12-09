@@ -40,3 +40,16 @@ Real captures: verified 100% mutator coverage across all real captures from Phas
 Decisions: DEC-008, DEC-009
 Known gaps: none
 Next: Phase 4 — `runners.py`, `run_tools.py`, `job_tools.py`, and `TESTGAP_IT_MAVEN=1` integration runs.
+
+## Phase 4 — Runners, Run/Job Tools & Live Maven Integration — 2026-12-09 14:59 UTC
+Gate: PASSED
+Done:
+- Implemented `runners.py` (JaCoCo command builder with preflight `argLine` check, minimal byte-preserving `pom.xml` PIT/Descartes injection with unified diff, Gregor & Descartes command builders, `target_classes='*'` refusal with JaCoCo-based mutant estimate, and PIT console + red-suite log parser).
+- Implemented `run_tools.py` (`testgap_run_coverage`, `testgap_run_mutations` gated by `TESTGAP_ALLOW_BUILD=true`) and `job_tools.py` (`testgap_job_status`, `testgap_cancel_job`), registered in `server.py`.
+- Fixed `redact.py` so `YYYYMMDD-HHMMSS` job IDs/timestamps are never falsely masked by Luhn card matching, and preserved exact LF/CRLF bytes in `inject_pit_into_workcopy_pom`.
+- Removed accidentally tracked `target/` `.class` files under `shop-pricing` and added `target/` to `.gitignore`.
+Tests: 42/43 passed (1 skipped: Windows `os.symlink` privilege check; live `TESTGAP_IT_MAVEN=1` coverage + mutation runs on `pricing` passed in 20.5s)
+Real captures: verified `parse_pit_console_summary` on real `pricing-pit-defaults-matrix.log` and `pit-failing-test.log`
+Decisions: none
+Known gaps: none
+Next: Phase 5 — `suggest.py`, `suggest_tools.py` (`testgap_suggest_tests`), `testgap_diff` in `gap_tools.py`, and the suggest → verify integration loop.

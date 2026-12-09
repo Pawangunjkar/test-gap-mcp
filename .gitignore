@@ -62,3 +62,6 @@ credentials.json
 # Test-gap runtime / test outputs
 reports/
 work/
+
+# Maven / Gradle build outputs
+target/
