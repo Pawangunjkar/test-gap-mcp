@@ -77,6 +77,7 @@ class Settings:
     host: str = "127.0.0.1"
     port: int = 8000
     http_token: str = ""
+    java_home: str = ""
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -106,6 +107,7 @@ class Settings:
             host=os.environ.get("HOST", "127.0.0.1").strip() or "127.0.0.1",
             port=_env_int("PORT", 8000, minimum=1),
             http_token=os.environ.get("TESTGAP_HTTP_TOKEN", "").strip(),
+            java_home=os.environ.get("TESTGAP_JAVA_HOME", "").strip(),
         )
 
 

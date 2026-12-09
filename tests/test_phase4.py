@@ -117,7 +117,7 @@ def test_runners_commands_argline_warning_and_star_refusal(tmp_path: Path, tools
     assert "-pl" in spec_bill.command and "billing" in spec_bill.command
 
     spec_price = prepare_coverage_spec(repo, ctx, module="pricing")
-    assert not spec_price.warnings
+    assert not [w for w in spec_price.warnings if "argLine" in w]
 
     # Gregor vs Descartes commands
     repo_g = tmp_path / "repo-g"

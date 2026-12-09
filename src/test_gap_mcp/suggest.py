@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING, Optional
 from test_gap_mcp.discover import discover_reports
 from test_gap_mcp.jacoco import format_jvm_descriptor, parse_jacoco_xml
 from test_gap_mcp.mutators import describe_mutant, lookup_mutator
-from test_gap_mcp.pit import PitMutant, parse_pit_xml
+from test_gap_mcp.pit import load_pit_merged, PitMutant, parse_pit_xml
 from test_gap_mcp.project import ModuleInfo, TestStack, inspect_project
 from test_gap_mcp.source_map import build_source_index, resolve_class_files, strip_comments_and_strings
 
@@ -324,7 +324,7 @@ def _suggest_for_method_mutants(
             body.append(f"verify({mock_target}).{called_m}(/* FILL IN: expected argument matching `{called_args}` */);")
         else:
             body.append("// /* FILL IN: assert observable state change from this void call */")
-        kills = [f"line {m.line_number}: {describe_mutant(m.mutator, m.description, src_ln)[0]}" for m in void_muts]
+        kills = [f"line {m.line_number}: {describe_mutant(m.mutator, m.description, src_ln, m.ordinal, m.siblings)[0]}" for m in void_muts]
         cap_m = meth_name[0].upper() + meth_name[1:]
         suggestions.append(
             SuggestedTest(
@@ -382,7 +382,7 @@ def _suggest_for_method_mutants(
 
         clean_tag = raw_num.replace(".", "_").replace("-", "Neg")
         tname = f"{meth_name}ChecksBoundaryAt{clean_tag}"
-        meaning, _ = describe_mutant(bm.mutator, bm.description, src_ln)
+        meaning, _ = describe_mutant(bm.mutator, bm.description, src_ln, bm.ordinal, bm.siblings)
         suggestions.append(
             SuggestedTest(
                 test_name=tname,
@@ -431,7 +431,7 @@ def _suggest_for_method_mutants(
             else:
                 body.append("// /* FILL IN: assert side effect */")
 
-            kills = [f"line {m.line_number}: {describe_mutant(m.mutator, m.description, src_ln)[0]}" for m in mlist]
+            kills = [f"line {m.line_number}: {describe_mutant(m.mutator, m.description, src_ln, m.ordinal, m.siblings)[0]}" for m in mlist]
             suggestions.append(
                 SuggestedTest(
                     test_name=tname,
@@ -453,7 +453,7 @@ def _suggest_for_method_mutants(
             body.append(f"{ret_type} expectedResult = /* FILL IN: expected {ret_type} from requirement */;")
             body.append(_format_assert_call("actual", "expectedResult", ret_type, stack))
         kills = [
-            f"line {m.line_number}: {describe_mutant(m.mutator, m.description, src_lines[m.line_number - 1] if 0 < m.line_number <= len(src_lines) else '')[0]}"
+            f"line {m.line_number}: {describe_mutant(m.mutator, m.description, src_lines[m.line_number - 1] if 0 < m.line_number <= len(src_lines) else '', m.ordinal, m.siblings)[0]}"
             for m in mutants[:4]
         ]
         tname = f"{meth_name}AssertsComputedResult"
@@ -573,7 +573,7 @@ def generate_test_suggestions(
     for mr in disc.modules:
         if mr.pit is None:
             continue
-        prep = parse_pit_xml(mr.pit.path)
+        prep = load_pit_merged(mr.pit.path, mr.pit.older)
         for (mcls, mmeth, mdesc), mlist in prep.by_method.items():
             if mcls == resolved_fqcn or mcls.endswith(f".{resolved_fqcn}"):
                 has_pit_for_class = True

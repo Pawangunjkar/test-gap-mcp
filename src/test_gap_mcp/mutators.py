@@ -340,7 +340,9 @@ _CALL_RE = re.compile(r"([A-Za-z_][A-Za-z0-9_]*\.[A-Za-z_][A-Za-z0-9_]*\([^;{}]*
 _OP_FLIP = {">=": ">", ">": ">=", "<=": "<", "<": "<="}
 
 
-def describe_mutant(mutator_name: str, report_desc: str = "", source_line: str = "") -> tuple[str, str]:
+def describe_mutant(
+    mutator_name: str, report_desc: str = "", source_line: str = "", ordinal: int = 0, siblings: int = 1
+) -> tuple[str, str]:
     """Return `(plain_meaning, test_idea)` tailored to the mutator and source line."""
     entry = lookup_mutator(mutator_name)
     code = (source_line or "").strip()
@@ -371,8 +373,15 @@ def describe_mutant(mutator_name: str, report_desc: str = "", source_line: str =
                 f"Verify the side effect (`verify(...).{cm.group(1).split('.', 1)[-1]}` or assert state change).",
             )
     if entry and entry.short_id.startswith("REMOVE_CONDITIONALS_") and code:
+        forced = "true (the `if` branch always runs)" if entry.short_id.endswith("_IF") else "false (the `else` branch always runs)"
+        cond_m = re.search(r"\b(?:if|while)\s*\((.*)\)\s*\{?\s*$", code) or re.search(r"=\s*(.+?)\s*\?", code)
+        parts = [c.strip() for c in re.split(r"&&|\|\|", cond_m.group(1))] if cond_m else []
+        if siblings > 1 and len(parts) == siblings and 0 <= ordinal < len(parts):
+            return f"forced `{parts[ordinal]}` to {forced}", entry.how_to_kill
+        if len(parts) == 1:
+            return f"forced `{parts[0]}` to {forced}", entry.how_to_kill
         return (
-            f"{entry.title.lower()} at `{code[:70]}`",
+            f"{entry.title.lower()} at `{code[:70]}`" + (f" (condition {ordinal + 1} of {siblings})" if siblings > 1 else ""),
             entry.how_to_kill,
         )
     if entry and entry.short_id == "NULL_RETURNS":

@@ -18,6 +18,7 @@ from test_gap_mcp.git_tools import detect_git_root, git_file_churn_90d
 from test_gap_mcp.jacoco import Counter, JacocoMethod, JacocoReport, LineCoverage, parse_jacoco_xml
 from test_gap_mcp.mutators import describe_mutant
 from test_gap_mcp.pit import (
+    load_pit_merged,
     DescartesMethod,
     DescartesReport,
     PitMutant,
@@ -307,7 +308,7 @@ def analyze_gaps(
         if mr.pit is not None:
             if mr.pit.staleness.warning:
                 warnings.append(f"{mr.module.name}: {mr.pit.staleness.warning}")
-            prep = parse_pit_xml(mr.pit.path)
+            prep = load_pit_merged(mr.pit.path, mr.pit.older)
             if prep.has_full_matrix:
                 has_matrix = True
             tot_mut_det += prep.totals.detected
@@ -415,7 +416,7 @@ def analyze_gaps(
                 src_line = ""
                 if src_info and 0 < m.line_number <= len(src_info.lines):
                     src_line = src_info.lines[m.line_number - 1]
-                meaning, idea = describe_mutant(m.mutator, m.description, src_line)
+                meaning, idea = describe_mutant(m.mutator, m.description, src_line, m.ordinal, m.siblings)
                 surv_details.append((m.line_number, meaning, idea))
 
             if dm is not None and dm.classification == "pseudo-tested" and not surv_details:

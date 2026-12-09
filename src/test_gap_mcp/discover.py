@@ -69,6 +69,7 @@ class SelectedReport:
     mtime: float
     from_workcopy: bool = False
     is_aggregate: bool = False
+    older: list[Path] = field(default_factory=list)
     staleness: StalenessInfo = field(default_factory=lambda: StalenessInfo(stale=False))
 
 
@@ -319,13 +320,15 @@ def discover_reports(
                 for cand in _pit_candidates(sr):
                     pit_cands.append((cand.stat().st_mtime, cand, is_wc))
             if pit_cands:
-                mt, cand, is_wc = max(pit_cands, key=lambda x: x[0])
+                pit_cands.sort(key=lambda x: x[0], reverse=True)
+                mt, cand, is_wc = pit_cands[0]
                 mr.pit = SelectedReport(
                     kind="pit",
                     module=mod.name,
                     path=cand,
                     mtime=mt,
                     from_workcopy=is_wc,
+                    older=[c for _, c, _ in pit_cands[1:]],
                     staleness=check_staleness(cand, mt, mod, reference_ts=reference_ts),
                 )
                 desc_cand = cand.parent / "methods.json"

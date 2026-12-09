@@ -116,6 +116,10 @@ async def testgap_check_environment() -> str:
         mvn_info = _probe_binary("mvn", ["--version"])
         git_info = _probe_binary("git", ["--version"])
         java_home = os.environ.get("JAVA_HOME", "").strip() or "(unset)"
+        from test_gap_mcp.runners import resolve_maven_java_home
+
+        _mvn_home, mvn_jdk_note = resolve_maven_java_home(ctx)
+        mvn_jdk = mvn_jdk_note.replace("ℹ️ ", "") if mvn_jdk_note else "JAVA_HOME (as configured)"
 
         m2_repo = Path.home() / ".m2" / "repository"
         jacoco_st = _m2_artifact_status(m2_repo, "org.jacoco", "jacoco-maven-plugin", ctx.settings.jacoco_version)
@@ -140,6 +144,7 @@ async def testgap_check_environment() -> str:
             "  • Toolchain:",
             f"    - java:      {java_info}",
             f"    - JAVA_HOME: {java_home}",
+            f"    - Maven JDK: {mvn_jdk}",
             f"    - mvn:       {mvn_info}",
             f"    - git:       {git_info}",
             f"  • Local Maven cache ({m2_repo}):",

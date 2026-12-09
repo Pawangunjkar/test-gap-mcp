@@ -24,7 +24,7 @@ from test_gap_mcp.git_tools import (
 from test_gap_mcp.hints import call, clip, plural
 from test_gap_mcp.jacoco import LineCoverage, format_jvm_descriptor, parse_jacoco_xml
 from test_gap_mcp.mutators import describe_mutant, render_mutators_markdown
-from test_gap_mcp.pit import PitMutant, format_pit_test_name, parse_pit_xml
+from test_gap_mcp.pit import load_pit_merged, PitMutant, format_pit_test_name, parse_pit_xml
 from test_gap_mcp.project import inspect_project
 from test_gap_mcp.safety import SafetyError, _clamp, _guarded, resolve_allowed
 from test_gap_mcp.source_map import build_source_index, resolve_class_files
@@ -54,7 +54,11 @@ def _format_reports_summary(analysis: GapAnalysis) -> list[str]:
         if mr.pit is not None:
             rel = mr.pit.path.relative_to(analysis.repo_root).as_posix() if mr.pit.path.is_relative_to(analysis.repo_root) else str(mr.pit.path)
             matrix_tag = "full matrix" if analysis.has_matrix else "no matrix"
-            parts.append(f"{rel} ({format_age(mr.pit.mtime)}, {matrix_tag})")
+            older_note = (
+                f"; classes it lacks come from {len(mr.pit.older)} older {'report' if len(mr.pit.older) == 1 else 'reports'}"
+                if mr.pit.older else ""
+            )
+            parts.append(f"{rel} ({format_age(mr.pit.mtime)}, {matrix_tag}{older_note})")
         else:
             parts.append(f"{mod_name}: no PIT report")
         if mr.descartes is not None:
@@ -443,7 +447,7 @@ def register_gap_tools(mcp: "FastMCP", ctx: "GapContext") -> None:
             for mr in disc.modules:
                 if mr.pit is None:
                     continue
-                prep = parse_pit_xml(mr.pit.path)
+                prep = load_pit_merged(mr.pit.path, mr.pit.older)
                 if prep.has_full_matrix:
                     has_matrix = True
                 for (mcls, mmeth, mdesc), mlist in prep.by_method.items():
@@ -537,7 +541,7 @@ def register_gap_tools(mcp: "FastMCP", ctx: "GapContext") -> None:
                     code_ln = src_lines[ln - 1]
                     out.append(f"  {mark} {ln:>4} | {code_ln}")
                     for m in muts_by_line.get(ln, []):
-                        meaning, _ = describe_mutant(m.mutator, m.description, code_ln)
+                        meaning, _ = describe_mutant(m.mutator, m.description, code_ln, m.ordinal, m.siblings)
                         tag = "✅ KILLED" if m.is_detected else ("⚠️ SURVIVED" if m.status == "SURVIVED" else f"⬜ {m.status}")
                         out.append(f"         [{tag}] {meaning}")
 
@@ -648,7 +652,7 @@ def register_gap_tools(mcp: "FastMCP", ctx: "GapContext") -> None:
             for mr in analysis.discovered.modules:
                 if mr.pit is None:
                     continue
-                prep = parse_pit_xml(mr.pit.path)
+                prep = load_pit_merged(mr.pit.path, mr.pit.older)
                 for m in prep.mutants:
                     pkg_path = m.mutated_class.rpartition(".")[0].replace(".", "/")
                     suffix = f"{pkg_path}/{m.source_file}" if pkg_path else m.source_file

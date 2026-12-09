@@ -10,6 +10,8 @@ from __future__ import annotations
 import difflib
 import os
 import re
+import shutil
+import subprocess
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Optional
 
@@ -106,8 +108,65 @@ def _base_maven_cmd(workcopy_root: Path, ctx: "GapContext") -> list[str]:
     return cmd
 
 
-def _maven_env() -> dict[str, str]:
-    return {"MAVEN_OPTS": "-Duser.language=en -Duser.country=US"}
+def _java_major(java_exe: Path) -> int:
+    """Major version of a `java` executable (8 for 1.8.0_x), or 0 when it cannot be run."""
+    try:
+        proc = subprocess.run(
+            [str(java_exe), "-version"], capture_output=True, text=True, timeout=15,
+            stdin=subprocess.DEVNULL, errors="replace",
+        )
+    except (OSError, subprocess.SubprocessError):
+        return 0
+    m = re.search(r'version "(\d+)(?:\.(\d+))?', (proc.stderr or "") + (proc.stdout or ""))
+    if not m:
+        return 0
+    major = int(m.group(1))
+    return int(m.group(2) or 0) if major == 1 else major
+
+
+def _path_java_home() -> Optional[Path]:
+    """The JDK home of the `java` on PATH (follows Windows javapath links via java.home)."""
+    java = shutil.which("java")
+    if not java:
+        return None
+    try:
+        proc = subprocess.run(
+            [java, "-XshowSettings:properties", "-version"], capture_output=True, text=True, timeout=15,
+            stdin=subprocess.DEVNULL, errors="replace",
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    m = re.search(r"^\s*java\.home = (.+)$", (proc.stderr or "") + "\n" + (proc.stdout or ""), re.MULTILINE)
+    return Path(m.group(1).strip()) if m else None
+
+
+def resolve_maven_java_home(ctx: "GapContext") -> tuple[str, str]:
+    """(JAVA_HOME for Maven or "" to keep the user's, a note saying which JDK Maven runs on and why)."""
+    exe = "java.exe" if os.name == "nt" else "java"
+    if ctx.settings.java_home:
+        return ctx.settings.java_home, f"ℹ️ Maven runs on {ctx.settings.java_home} (TESTGAP_JAVA_HOME)."
+    current = os.environ.get("JAVA_HOME", "").strip()
+    path_home = _path_java_home()
+    if path_home is None or not (path_home / "bin" / exe).is_file():
+        return "", ""
+    path_v = _java_major(path_home / "bin" / exe)
+    if not current:
+        return str(path_home), f"ℹ️ Maven runs on JDK {path_v} ({path_home}, the java on PATH; JAVA_HOME is unset)."
+    cur_v = _java_major(Path(current) / "bin" / exe)
+    if path_v > cur_v:
+        return str(path_home), (
+            f"ℹ️ Maven runs on JDK {path_v} ({path_home}, the java on PATH) instead of JAVA_HOME's JDK {cur_v or '?'}. "
+            "Set TESTGAP_JAVA_HOME to choose the JDK."
+        )
+    return "", ""
+
+
+def _maven_env(ctx: "GapContext") -> tuple[dict[str, str], list[str]]:
+    env = {"MAVEN_OPTS": "-Duser.language=en -Duser.country=US"}
+    home, note = resolve_maven_java_home(ctx)
+    if home:
+        env["JAVA_HOME"] = home
+    return env, ([note] if note else [])
 
 
 def prepare_coverage_spec(
@@ -131,12 +190,13 @@ def prepare_coverage_spec(
     if mod_clean:
         cmd.extend(["-pl", mod_clean, "-am"])
 
+    maven_env, jdk_notes = _maven_env(ctx)
     return SubprocessSpec(
         command=cmd,
         cwd=workcopy_root,
-        env=_maven_env(),
+        env=maven_env,
         timeout=ctx.settings.build_timeout,
-        warnings=warnings,
+        warnings=jdk_notes + warnings,
     )
 
 
@@ -335,11 +395,13 @@ def prepare_mutations_spec(
     if mod_clean:
         cmd.extend(["-pl", mod_clean])
 
+    maven_env, jdk_notes = _maven_env(ctx)
     spec = SubprocessSpec(
         command=cmd,
         cwd=workcopy_root,
-        env=_maven_env(),
+        env=maven_env,
         timeout=ctx.settings.build_timeout,
+        warnings=jdk_notes,
     )
     return spec, pom_diff
 

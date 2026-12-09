@@ -87,12 +87,12 @@ def register_job_tools(mcp: "FastMCP", ctx: "GapContext") -> None:
             if rec.error:
                 out.append(f"  • Error:       {rec.error}")
             for w in rec.warnings:
-                out.append(f"  ⚠️ {w}")
+                out.append(f"  {w}" if w.startswith(("ℹ️", "⚠️", "❌", "✅")) else f"  ⚠️ {w}")
 
             res = rec.result or {}
             for w in res.get("warnings") or []:
                 if w not in rec.warnings:
-                    out.append(f"  ⚠️ {w}")
+                    out.append(f"  {w}" if w.startswith(("ℹ️", "⚠️", "❌", "✅")) else f"  ⚠️ {w}")
 
             if rec.kind == "coverage" and res:
                 reps = res.get("reports") or []

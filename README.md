@@ -19,34 +19,50 @@ A Python **Model Context Protocol (MCP)** server that combines **JaCoCo coverage
 
 ---
 
+## 📋 Requirements
+
+- **Python 3.10+** and [`uv`](https://docs.astral.sh/uv/) (or `pip`).
+- **Reading reports** (JaCoCo XML, PIT `mutations.xml`, Descartes `methods.json`, Surefire XML) and scanning test sources need nothing else.
+- **`testgap_run_coverage` / `testgap_run_mutations`** need **Maven 3.6+**, a JDK that can build the project, and `TESTGAP_ALLOW_BUILD=true`.
+  Maven is started with `TESTGAP_JAVA_HOME` when set; otherwise with `JAVA_HOME`, unless `JAVA_HOME` is missing or older than Java 11, in which case the JDK of the `java` on `PATH` is used and the job output says so.
+- **`testgap_diff`** and churn-weighted ranking need `git` on `PATH`.
+- `testgap_check_environment` shows which `java`, Maven JDK, `mvn` and `git` will be used.
+
+---
+
 ## 📥 Installation & Client Configuration
 
-### Quick Run (`uvx` / `pip`)
+This package is not on PyPI. Install it straight from GitHub.
+
+### Run with `uvx` (recommended)
 
 ```bash
-uvx test-gap-mcp
-# or
-pip install test-gap-mcp
+uvx --from git+https://github.com/Pawangunjkar/test-gap-mcp test-gap-mcp
+```
+
+### Or install with `pip`
+
+```bash
+pip install git+https://github.com/Pawangunjkar/test-gap-mcp
+test-gap-mcp
 ```
 
 ### Claude Code
 
 ```bash
-claude mcp add test-gap -e TESTGAP_ALLOWED_ROOTS=/path/to/your/repos -- uvx test-gap-mcp
+claude mcp add test-gap -e TESTGAP_ALLOWED_ROOTS=C:/src/my-java-repos -e TESTGAP_ALLOW_BUILD=false -- uvx --from git+https://github.com/Pawangunjkar/test-gap-mcp test-gap-mcp
 ```
 
-### Claude Desktop / Cursor / Antigravity
-
-Add to `claude_desktop_config.json`, `.cursor/mcp.json`, or Antigravity MCP settings:
+### Claude Desktop / Cursor / Antigravity (`mcpServers` JSON)
 
 ```json
 {
   "mcpServers": {
     "test-gap": {
       "command": "uvx",
-      "args": ["test-gap-mcp"],
+      "args": ["--from", "git+https://github.com/Pawangunjkar/test-gap-mcp", "test-gap-mcp"],
       "env": {
-        "TESTGAP_ALLOWED_ROOTS": "/path/to/your/repos",
+        "TESTGAP_ALLOWED_ROOTS": "C:/src/my-java-repos",
         "TESTGAP_ALLOW_BUILD": "false"
       }
     }
@@ -54,7 +70,7 @@ Add to `claude_desktop_config.json`, `.cursor/mcp.json`, or Antigravity MCP sett
 }
 ```
 
-> On Windows, separate `TESTGAP_ALLOWED_ROOTS` entries with `;`. On macOS/Linux, separate them with `:`. To let the server run JaCoCo and PIT on a copy of your repository, set `"TESTGAP_ALLOW_BUILD": "true"`.
+> On Windows, separate path lists (`*_ALLOWED_ROOTS`) with `;`; on macOS/Linux use `:`. The server speaks stdio by default; set `HOST`/`PORT` (and a token for non-loopback hosts) to serve Streamable HTTP instead.
 
 ---
 
@@ -197,6 +213,7 @@ Run `./gradlew test jacocoTestReport pitest`, then point `testgap_find_gaps` at 
 | `TESTGAP_WORK_DIR` | `~/.test-gap-mcp/work` | Repository copies, job logs, internal cache, and run reports |
 | `TESTGAP_ALLOW_BUILD` | `false` | Permit running Maven (`coverage` and `mutations`) on an isolated copy |
 | `TESTGAP_MAVEN_OFFLINE` | `false` | Pass `-o` to Maven once JaCoCo/PIT artifacts are cached |
+| `TESTGAP_JAVA_HOME` | Unset | JDK used to run Maven; when unset, `JAVA_HOME` is used unless it is missing or older than Java 11 (then the `java` on `PATH`) |
 | `TESTGAP_MAVEN_ARGS` | Empty | Validated extra Maven flags (e.g. `-s settings.xml -P ci`) |
 | `TESTGAP_JACOCO_VERSION` | `0.8.16` | `org.jacoco:jacoco-maven-plugin` version |
 | `TESTGAP_PIT_VERSION` | `1.30.2` | `org.pitest:pitest-maven` version |
@@ -214,28 +231,68 @@ Run `./gradlew test jacocoTestReport pitest`, then point `testgap_find_gaps` at 
 
 ## 📖 Worked Example (Real Output on `shop-pricing`)
 
+`tests/fixtures/projects/shop-pricing` is a two-module Maven sample. With `TESTGAP_ALLOW_BUILD=true`, `testgap_run_coverage` and `testgap_run_mutations(target_classes='com.acme.pricing.*')` produced real JaCoCo and PIT reports on a copy; then `testgap_find_gaps(repo_path=...)` ranks the gaps:
+
 ```text
 🎯 Test gaps — shop-pricing (2 modules)
-ℹ️ Reports: billing: no JaCoCo report, billing: no PIT report, pricing/target/site/jacoco/jacoco.xml (just now), pricing/target/pit-reports/mutations.xml (just now, full matrix)
 📈 Lines run by tests 57%   🧬 Mutants detected among covered code (test strength) 52%
 
 Ranked gaps                                           kind    cov  mutants  survived   risk
   1 PriceCalculator.applyDiscount(BigDecimal, Cust…   G1     100%        5         5   12.0
       ran by PriceCalculatorTest.calculatesPrice — passed with every mutant (only asserts isNotNull() / assertNotNull())
-      not checked: line 10: changed `total >= new BigDecimal("100")` to `total > new BigDecimal("100")` — exact boundary is not checked; line 10: removed order comparison (else branch forced) at `if (total.compareTo(new BigDecimal("100")) >= 0) {`; line 13: removed equality/null check (else branch forced) at `if (customer != null && customer.vip()) {`; +2 more surviving
+      not checked: line 10: changed `total >= new BigDecimal("100")` to `total > new BigDecimal("100")` — exact boundary is not checked; line 10: forced `total.compareTo(new BigDecimal("100")) >= 0` to false (the `else` branch always runs); line 13: forced `customer != null` to false (the `else` branch always runs); +2 more surviving
       factors: kind=3 × (1+log2(1+cx=4)) × unchecked=1.00 × churn=1.0 × vis=1.2
   2 AuditService.record(Order)                        G1     100%        2         2    9.3
       ran by AuditServiceTest.recordsOrder — passed with every mutant
-      not checked: line 11: removed equality/null check (else branch forced) at `if (order != null) {`; line 12: removed call to `auditLog.write("ORDER:" + order.getId())` — no test noticed
-      factors: kind=3 × (1+log2(1+cx=2)) × unchecked=1.00 × churn=1.0 × vis=1.2
+      not checked: line 11: forced `order != null` to false (the `else` branch always runs); line 12: removed call to `auditLog.write("ORDER:" + order.getId())` — no test noticed
   3 TaxTable.rateFor(String, int, boolean)            G3       0%        —         —    8.5  CRAP 156
-      factors: kind=1.5 × (1+log2(1+cx=12)) × unchecked=1.00 × churn=1.0 × vis=1.2
   4 ShippingRules.cost(String, int, boolean)          G2      75%        7         4    4.9
-      ran by ShippingRulesTest.handlesError, ShippingRulesTest.domesticStandardUnderFiveKg, TestSmellsSampleTest.validJunitAssertionsAndThrows (empty/logging-only catch block (line 23); no assertions found in test body)
-      not checked: line 8: changed `weightKg <= 0` to `weightKg < 0` — exact boundary is not checked; line 13: changed `weightKg > 5` to `weightKg >= 5` — exact boundary is not checked; line 13: removed order comparison (else branch forced) at `base = weightKg > 5 ? new BigDecimal("12.00") : new BigDecimal("5.00")`; +1 more surviving
-      factors: kind=2 × (1+log2(1+cx=5)) × unchecked=0.57 × churn=1.0 × vis=1.2
-  (12 trivial methods excluded; Coupon.isValid fully checked)
 ```
+
+`testgap_method(repo_path=..., class_name='com.acme.pricing.PriceCalculator', method='applyDiscount')` shows each surviving mutant on its source line:
+
+```text
+  ◐   10 |         if (total.compareTo(new BigDecimal("100")) >= 0) {
+         [⚠️ SURVIVED] changed `total >= new BigDecimal("100")` to `total > new BigDecimal("100")` — exact boundary is not checked
+         [⚠️ SURVIVED] forced `total.compareTo(new BigDecimal("100")) >= 0` to false (the `else` branch always runs)
+  ✔   11 |             rate = new BigDecimal("0.10");
+  ◐   13 |         if (customer != null && customer.vip()) {
+         [⚠️ SURVIVED] forced `customer != null` to false (the `else` branch always runs)
+         [⚠️ SURVIVED] forced `customer.vip()` to false (the `else` branch always runs)
+```
+
+`testgap_suggest_tests` then writes boundary tests in the module's own style (JUnit 5 + AssertJ here), with the expected values left as `/* FILL IN */` because only the business rule knows them:
+
+```java
+    @Test
+    void applyDiscountChecksBoundaryAt100() {
+        // Arrange (from PriceCalculatorTest.java:11)
+        PriceCalculator calculator = new PriceCalculator();
+
+        BigDecimal resultBelow = calculator.applyDiscount(new BigDecimal("99.99"), /* FILL IN: Customer arg2 */ null);
+        BigDecimal expectedBelow = /* FILL IN: expected BigDecimal for new BigDecimal("99.99") */;
+        assertThat(resultBelow).isEqualByComparingTo(expectedBelow);
+        BigDecimal resultAtBoundary = calculator.applyDiscount(new BigDecimal("100"), /* FILL IN: Customer arg2 */ null);
+        ...
+    }
+```
+
+After adding the tests, re-run PIT on just that class (`testgap_run_mutations(target_classes='com.acme.pricing.PriceCalculator', target_tests='com.acme.pricing.PriceCalculatorTest')`). The narrow run only replaces that class's results: `testgap_find_gaps` keeps the other classes from the earlier full run.
+
+---
+
+## 🧪 Development
+
+```bash
+git clone https://github.com/Pawangunjkar/test-gap-mcp
+cd test-gap-mcp
+uv sync --extra dev          # or: python -m venv .venv && pip install -e ".[dev]"
+uv run pytest -q
+```
+
+The tests that run real Maven, JaCoCo and PIT jobs on `shop-pricing` are skipped unless you set `TESTGAP_IT_MAVEN=1` (they need Maven, a JDK 11+, and network access or a warm `~/.m2`; add `TESTGAP_MAVEN_OFFLINE=true` once cached). `scripts/capture_real_reports.py` regenerates the real report fixtures in `tests/fixtures/real/`.
+
+`scripts/smoke_stdio.py` starts the server over stdio the way an MCP client does, lists its tools and calls a few of them on the sample fixtures.
 
 ---
 
@@ -252,3 +309,9 @@ Ranked gaps                                           kind    cov  mutants  surv
 - **Mutation testing is slow on large codebases:** PIT runs the test suite repeatedly per mutant. Always narrow `target_classes` (and `target_tests` when validating one class) rather than mutating an entire repository at once.
 - **Equivalent mutants exist and cannot be killed:** Some valid mutations produce identical observable behaviour regardless of input (for example, changing `<=` to `<` on an unreachable equality case, or mutating a cache/optimisation branch that yields the same final output). When every possible assertion would still pass, the survivor is equivalent — inspect the line with `testgap_method` and ignore or refactor rather than chasing 100% synthetic score.
 - **Kotlin is best effort:** Source indexing and JaCoCo/PIT report parsing work for Kotlin classes and facades, while static test scanning and Java test suggestions target Java syntax.
+
+---
+
+## 📄 License
+
+MIT — see [LICENSE](LICENSE).

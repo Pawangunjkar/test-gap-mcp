@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import re
 from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Optional
 
@@ -78,6 +78,11 @@ class PitMutant:
     killing_tests: tuple[str, ...] = ()
     succeeding_tests: tuple[str, ...] = ()
     covering_tests: tuple[str, ...] = ()
+    first_index: int = 0
+    # Position among mutants with the same mutator on the same line (0-based), and how many there are:
+    # `a != null && b.vip()` gets two RemoveConditional mutants, one per condition, in bytecode order.
+    ordinal: int = 0
+    siblings: int = 1
 
     @property
     def mutator_short(self) -> str:
@@ -153,6 +158,53 @@ class PitReport:
     by_class: dict[str, MutationStats] = field(default_factory=dict)
     by_method: dict[tuple[str, str, str], list[PitMutant]] = field(default_factory=dict)
     survivors_by_mutator: Counter[str] = field(default_factory=Counter)
+    # Older reports whose classes were kept because the newer report did not cover them.
+    merged_from: list[Path] = field(default_factory=list)
+
+
+def load_pit_merged(newest: Path, older: list[Path] | tuple[Path, ...] = ()) -> PitReport:
+    """The newest PIT report, plus classes it does not cover taken from older reports (newest first).
+
+    A run limited with targetClasses (e.g. one class after adding a test) must not hide what the
+    earlier full run found for every other class.
+    """
+    report = parse_pit_xml(newest)
+    covered = {m.mutated_class for m in report.mutants}
+    for old_path in older:
+        try:
+            old_report = parse_pit_xml(old_path)
+        except Exception:  # an unreadable older report never breaks the newest one
+            continue
+        extra = [m for m in old_report.mutants if m.mutated_class not in covered]
+        if not extra:
+            continue
+        report.merged_from.append(old_path)
+        for m in extra:
+            report.mutants.append(m)
+            report.totals.add(m)
+            report.by_class.setdefault(m.mutated_class, MutationStats()).add(m)
+            report.by_method.setdefault((m.mutated_class, m.mutated_method, m.method_description), []).append(m)
+            if m.status == "SURVIVED":
+                report.survivors_by_mutator[m.mutator_short] += 1
+        covered |= {m.mutated_class for m in extra}
+        report.has_full_matrix = report.has_full_matrix and old_report.has_full_matrix
+    return report
+
+
+def _with_line_ordinals(mutants: list[PitMutant]) -> list[PitMutant]:
+    """Number mutants that share class, method, line and mutator, in bytecode-index order."""
+    groups: dict[tuple, list[int]] = {}
+    for i, m in enumerate(mutants):
+        key = (m.mutated_class, m.mutated_method, m.method_description, m.line_number, m.mutator)
+        groups.setdefault(key, []).append(i)
+    out = list(mutants)
+    for idxs in groups.values():
+        if len(idxs) < 2:
+            continue
+        ordered = sorted(idxs, key=lambda i: mutants[i].first_index)
+        for pos, i in enumerate(ordered):
+            out[i] = replace(mutants[i], ordinal=pos, siblings=len(ordered))
+    return out
 
 
 def parse_pit_xml(path: Path) -> PitReport:
@@ -203,6 +255,7 @@ def parse_pit_xml(path: Path) -> PitReport:
             killing_tests=_split_test_list(killing_raw),
             succeeding_tests=_split_test_list(succ_raw),
             covering_tests=_split_test_list(cov_raw),
+            first_index=int((m_el.findtext("indexes/index") or m_el.findtext("index") or "0").strip() or 0),
         )
         mutants.append(pm)
         totals.add(pm)
@@ -210,6 +263,11 @@ def parse_pit_xml(path: Path) -> PitReport:
         by_method.setdefault((mut_cls, mut_meth, mut_desc), []).append(pm)
         if status == "SURVIVED":
             surv_mut[pm.mutator_short] += 1
+
+    mutants = _with_line_ordinals(mutants)
+    by_method = {}
+    for pm in mutants:
+        by_method.setdefault((pm.mutated_class, pm.mutated_method, pm.method_description), []).append(pm)
 
     return PitReport(
         path=path,

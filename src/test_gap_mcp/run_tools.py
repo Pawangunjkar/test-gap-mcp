@@ -89,7 +89,7 @@ def register_run_tools(mcp: "FastMCP", ctx: "GapContext") -> None:
                 f"  • Log file: {rec.log_path}",
             ]
             for w in spec.warnings:
-                out.append(f"  ⚠️ {w}")
+                out.append(f"  {w}" if w.startswith(("ℹ️", "⚠️", "❌", "✅")) else f"  ⚠️ {w}")
             out.append("\nNext")
             out.append("  1. " + call("testgap_job_status", job_id=rec.job_id) + " — check progress and parsed coverage summary")
             return "\n".join(out)
