@@ -27,3 +27,16 @@ Real captures: `pricing-jacoco.xml`, `pricing-mutations-defaults-matrix.xml`, `p
 Decisions: DEC-006, DEC-007
 Known gaps: none
 Next: Phase 3 — `mutators.py`, `testscan.py`, `gaps.py` (calibrated), Gaps tools (except `testgap_diff`), and `testgap://mutators` resource.
+
+## Phase 3 — Mutators, Test Scanner, Gap Ranking & Gap Tools — 2026-12-09 14:58 UTC
+Gate: PASSED
+Done:
+- Implemented `mutators.py` (31 entries covering all PIT `DEFAULTS`, `STRONGER`, `ALL`, and `DESCARTES` operators verified against `pitest-1.30.2.jar` and real `methods.json`, plain-language `describe_mutant()`, and `render_mutators_markdown()`).
+- Implemented `testscan.py` (static test-source scanner recognizing JUnit 4/5, AssertJ, Hamcrest, Truth, Mockito, Spring MockMvc/WebTestClient, RestAssured, Reactor StepVerifier, Awaitility, `@Test(expected=...)`, `ExpectedException`, and local `assert*/verify*/check*/expect*` helpers; detects G4 smells and maps production method calls).
+- Implemented `gaps.py` (G1–G4 classification, Descartes authority vs PIT inference, trivial-method exclusion, 90-day git churn & public visibility factors, calibrated risk ranking) and `gap_tools.py` (`testgap_find_gaps`, `testgap_uncovered`, `testgap_scan_tests`, `testgap_method`, `testgap://mutators` resource).
+- Verified `testgap_find_gaps` live output on `shop-pricing` and tightened `compareTo` boundary descriptions, disabled-test caller exclusion, and module-scoped `target_classes` hints.
+Tests: 37/38 passed (1 skipped: Windows `os.symlink` privilege check in `test_workcopy_rejects_symlink_escape`)
+Real captures: verified 100% mutator coverage across all real captures from Phase 2
+Decisions: DEC-008, DEC-009
+Known gaps: none
+Next: Phase 4 — `runners.py`, `run_tools.py`, `job_tools.py`, and `TESTGAP_IT_MAVEN=1` integration runs.

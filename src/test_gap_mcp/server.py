@@ -23,6 +23,7 @@ from mcp.types import ToolAnnotations
 
 from test_gap_mcp import __version__
 from test_gap_mcp.context import GapContext
+from test_gap_mcp.gap_tools import register_gap_tools
 from test_gap_mcp.hints import call
 from test_gap_mcp.report_tools import register_report_tools
 from test_gap_mcp.safety import _guarded, run_tool
@@ -47,6 +48,7 @@ mcp = FastMCP(
 
 ctx = GapContext.from_env()
 register_report_tools(mcp, ctx)
+register_gap_tools(mcp, ctx)
 
 
 def _probe_binary(name: str, version_args: list[str]) -> str:
