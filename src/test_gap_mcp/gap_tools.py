@@ -15,6 +15,12 @@ from mcp.types import ToolAnnotations
 
 from test_gap_mcp.discover import discover_reports, format_age
 from test_gap_mcp.gaps import GapAnalysis, MethodGap, analyze_gaps
+from test_gap_mcp.git_tools import (
+    detect_git_root,
+    git_diff_java_hunks,
+    git_head_commit_timestamp,
+    resolve_ref,
+)
 from test_gap_mcp.hints import call, clip, plural
 from test_gap_mcp.jacoco import LineCoverage, format_jvm_descriptor, parse_jacoco_xml
 from test_gap_mcp.mutators import describe_mutant, render_mutators_markdown
@@ -567,6 +573,185 @@ def register_gap_tools(mcp: "FastMCP", ctx: "GapContext") -> None:
                 + call("testgap_run_mutations", repo_path=str(repo_root), target_classes=resolved_fqcn)
                 + " — re-run PIT on this class"
             )
+            return "\n".join(out)
+
+        return await anyio.to_thread.run_sync(_work)
+
+    @mcp.tool(annotations=_READ_ONLY_ANNOTATIONS)
+    @_guarded
+    async def testgap_diff(
+        repo_path: str,
+        base_ref: str,
+        head_ref: str = "HEAD",
+        coverage: str = "",
+        mutations: str = "",
+    ) -> str:
+        """Scope coverage, mutants, and test gaps strictly to `.java` lines changed between `base_ref` and `head_ref` (via `git merge-base`).
+
+        Args:
+            repo_path: Git repository folder inside TESTGAP_ALLOWED_ROOTS.
+            base_ref: Base branch, tag, or commit SHA (e.g. `main`).
+            head_ref: Head branch or commit (default `HEAD`).
+            coverage: Optional explicit `jacoco.xml` path.
+            mutations: Optional explicit `mutations.xml` path.
+        """
+        def _work() -> str:
+            repo_root = resolve_allowed(repo_path, ctx.settings.allowed_roots)
+            git_root = detect_git_root(repo_root, ctx)
+            if git_root is None:
+                raise SafetyError(f"❌ '{repo_root}' is not a git repository.")
+
+            base_sha, base_err = resolve_ref(git_root, base_ref, ctx)
+            if base_err or not base_sha:
+                raise SafetyError(base_err or f"❌ Unknown base_ref: {base_ref!r}")
+            head_sha, head_err = resolve_ref(git_root, head_ref or "HEAD", ctx)
+            if head_err or not head_sha:
+                raise SafetyError(head_err or f"❌ Unknown head_ref: {head_ref!r}")
+
+            changed_hunks, merge_base_sha, diff_err = git_diff_java_hunks(git_root, base_ref, head_ref, ctx)
+            if diff_err:
+                raise SafetyError(diff_err)
+
+            if not changed_hunks:
+                return (
+                    f"ℹ️ No `.java` changes between `{base_ref}` and `{head_ref}` "
+                    f"(merge-base {merge_base_sha[:7] if merge_base_sha else '?'}).\n\n"
+                    "Next\n  1. " + call("testgap_find_gaps", repo_path=str(repo_root))
+                )
+
+            cov_arg = str(resolve_allowed(coverage, ctx.settings.allowed_roots)) if coverage.strip() else ""
+            mut_arg = str(resolve_allowed(mutations, ctx.settings.allowed_roots)) if mutations.strip() else ""
+            head_ts = git_head_commit_timestamp(git_root, head_sha, ctx)
+
+            analysis = analyze_gaps(
+                repo_root,
+                ctx,
+                coverage=cov_arg,
+                mutations=mut_arg,
+                reference_ts=float(head_ts) if head_ts is not None else None,
+            )
+
+            # Build per-file JaCoCo LineCoverage & PIT mutants lookups
+            jacoco_by_rel: dict[str, dict[int, LineCoverage]] = {}
+            for mr in analysis.discovered.modules:
+                if mr.jacoco is None:
+                    continue
+                jrep = parse_jacoco_xml(mr.jacoco.path)
+                for (pkg, sf_name), line_map in jrep.source_lines.items():
+                    # Match against changed_hunks keys by package/sourcefile suffix
+                    suffix = f"{pkg.replace('.', '/')}/{sf_name}" if pkg else sf_name
+                    for rel_path in changed_hunks:
+                        if rel_path.endswith(suffix):
+                            jacoco_by_rel[rel_path] = line_map
+
+            muts_by_rel: dict[str, list[PitMutant]] = {}
+            for mr in analysis.discovered.modules:
+                if mr.pit is None:
+                    continue
+                prep = parse_pit_xml(mr.pit.path)
+                for m in prep.mutants:
+                    pkg_path = m.mutated_class.rpartition(".")[0].replace(".", "/")
+                    suffix = f"{pkg_path}/{m.source_file}" if pkg_path else m.source_file
+                    for rel_path in changed_hunks:
+                        if rel_path.endswith(suffix):
+                            muts_by_rel.setdefault(rel_path, []).append(m)
+
+            # Filter changed files to production Java files intersecting main_roots (or any instrumented file)
+            changed_cov_hits = 0
+            changed_cov_total = 0
+            changed_muts_total = 0
+            changed_muts_surv = 0
+            file_summaries: list[str] = []
+
+            for rel_path, line_set in sorted(changed_hunks.items()):
+                if "/src/test/" in f"/{rel_path}":
+                    continue
+                lmap = jacoco_by_rel.get(rel_path, {})
+                mlist = muts_by_rel.get(rel_path, [])
+                inst_lines = sorted(ln for ln in line_set if ln in lmap)
+                cov_lines = [ln for ln in inst_lines if lmap[ln].ci > 0]
+                changed_cov_hits += len(cov_lines)
+                changed_cov_total += len(inst_lines)
+
+                line_muts = [m for m in mlist if m.line_number in line_set]
+                line_surv = [m for m in line_muts if m.status == "SURVIVED"]
+                changed_muts_total += len(line_muts)
+                changed_muts_surv += len(line_surv)
+
+                file_summaries.append(
+                    f"  • {rel_path}: {len(cov_lines)}/{len(inst_lines)} instrumented changed lines covered, "
+                    f"{len(line_muts)} mutants on changed lines ({len(line_surv)} survived)"
+                )
+
+            # Intersecting method gaps
+            diff_gaps: list[MethodGap] = []
+            for g in analysis.gaps:
+                if g.source_file is None:
+                    continue
+                try:
+                    rel = g.source_file.resolve().relative_to(git_root.resolve()).as_posix()
+                except Exception:
+                    continue
+                ch_lines = changed_hunks.get(rel)
+                if not ch_lines:
+                    continue
+                if any(g.first_line <= ln <= g.end_line for ln in ch_lines):
+                    diff_gaps.append(g)
+
+            cov_summary = f"{changed_cov_hits}/{changed_cov_total}" if changed_cov_total > 0 else "0/0 (no instrumented lines)"
+            out = [
+                f"🎯 Diff test gaps — {git_root.name} ({base_ref}..{head_ref}, merge-base {merge_base_sha[:7]})",
+            ]
+            for w in analysis.warnings:
+                out.append(f"  {w}")
+            out.append(
+                f"📈 changed lines covered: {cov_summary}   "
+                f"🧬 mutants on changed lines: {changed_muts_total}, survived: {changed_muts_surv}"
+            )
+            if file_summaries:
+                out.append("\nChanged production files")
+                out.extend(file_summaries)
+
+            if diff_gaps:
+                out.append("\nMethods to fix before merge")
+                out.append(f"  {'method':<48}  {'kind':<4}  {'cov':>5}  {'mut':>4}  {'surv':>4}  {'risk':>5}")
+                for g in diff_gaps:
+                    cov_col = f"{g.line_cov_pct:.0f}%" if g.lines_total > 0 else "—"
+                    mut_col = str(g.mutants_covered) if g.mutants_covered > 0 else "—"
+                    surv_col = str(g.mutants_survived) if g.mutants_covered > 0 else "—"
+                    out.append(
+                        f"  {clip(g.signature, 48):<48}  {g.kind:<4}  {cov_col:>5}  {mut_col:>4}  {surv_col:>4}  {g.risk_score:>5.1f}"
+                    )
+            else:
+                out.append("\n✅ No G1–G3 gaps intersect the changed lines.")
+
+            ctx.last_analysis = {
+                "mode": "diff",
+                "repo_path": str(analysis.repo_root),
+                "base_ref": base_ref,
+                "head_ref": head_ref,
+                "merge_base": merge_base_sha,
+                "changed_lines_covered": cov_summary,
+                "mutants_on_changed_lines": changed_muts_total,
+                "survived_on_changed_lines": changed_muts_surv,
+                "diff_gaps": diff_gaps,
+                "analysis": analysis,
+            }
+
+            out.append("\nNext")
+            next_calls: list[str] = []
+            if diff_gaps:
+                top = diff_gaps[0]
+                if top.mutants_survived > 0:
+                    next_calls.append(
+                        call("testgap_suggest_tests", repo_path=str(analysis.repo_root), class_name=top.class_fqcn, method=top.method_name)
+                    )
+                next_calls.append(
+                    call("testgap_method", repo_path=str(analysis.repo_root), class_name=top.class_fqcn, method=top.method_name)
+                )
+            next_calls.append(call("testgap_report", repo_path=str(analysis.repo_root), save=True))
+            for idx, nc in enumerate(next_calls[:3], start=1):
+                out.append(f"  {idx}. {nc}")
             return "\n".join(out)
 
         return await anyio.to_thread.run_sync(_work)

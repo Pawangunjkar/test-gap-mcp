@@ -53,3 +53,16 @@ Real captures: verified `parse_pit_console_summary` on real `pricing-pit-default
 Decisions: none
 Known gaps: none
 Next: Phase 5 — `suggest.py`, `suggest_tools.py` (`testgap_suggest_tests`), `testgap_diff` in `gap_tools.py`, and the suggest → verify integration loop.
+
+## Phase 5 — Test Suggestions, Diff Mode & Suggest-Verify Loop — 2026-12-09 15:03 UTC
+Gate: PASSED
+Done:
+- Implemented `suggest.py` and `suggest_tools.py` (`testgap_suggest_tests`): detects module test framework/assertion/mocking style (JUnit 4/5, AssertJ, Hamcrest, Mockito), quotes existing arrange snippets with exact source line numbers, derives boundary inputs (`below`, `exact`, `above`), uses `isEqualByComparingTo` for `BigDecimal`, generates Mockito `verify(...)` for void side-effect mutants, never guesses expected values (`/* FILL IN: ... */`), and never modifies test files.
+- Implemented `testgap_diff` in `gap_tools.py` using hardened `git merge-base` and `git diff --unified=0`, scoping JaCoCo line coverage, PIT mutants, and gaps to changed `.java` lines and checking staleness against `head_ref`.
+- Registered `register_suggest_tools` in `server.py`.
+- Added `tests/test_phase5.py` covering 13.5 #9, #10, and #16 (proving `0/5` -> `5/5` killed, `100.0%` test strength on `PriceCalculator` when tests addressing the suggested boundaries/branches/rounding are added to a second copy).
+Tests: 45/46 passed (1 skipped: Windows `os.symlink` privilege check; live `TESTGAP_IT_MAVEN=1` suggest -> verify loop passed in 30.6s)
+Real captures: verified on real `pricing-jacoco.xml` and `pricing-mutations-defaults-matrix.xml`
+Decisions: none
+Known gaps: none
+Next: Phase 6 — `out_tools.py` (`testgap_report`), `prompts.py` (4 prompts), `README.md`, `CHANGELOG.md`, `tests/test_phase6.py`, `uv build` + wheel smoke test, and mandatory self-review.

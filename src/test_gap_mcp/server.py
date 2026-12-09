@@ -29,6 +29,7 @@ from test_gap_mcp.job_tools import register_job_tools
 from test_gap_mcp.report_tools import register_report_tools
 from test_gap_mcp.run_tools import register_run_tools
 from test_gap_mcp.safety import _guarded, run_tool
+from test_gap_mcp.suggest_tools import register_suggest_tools
 
 _READ_ONLY_ANNOTATIONS = ToolAnnotations(
     readOnlyHint=True,
@@ -51,6 +52,7 @@ mcp = FastMCP(
 ctx = GapContext.from_env()
 register_report_tools(mcp, ctx)
 register_gap_tools(mcp, ctx)
+register_suggest_tools(mcp, ctx)
 register_run_tools(mcp, ctx)
 register_job_tools(mcp, ctx)
 
