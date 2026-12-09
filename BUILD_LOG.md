@@ -66,3 +66,27 @@ Real captures: verified on real `pricing-jacoco.xml` and `pricing-mutations-defa
 Decisions: none
 Known gaps: none
 Next: Phase 6 — `out_tools.py` (`testgap_report`), `prompts.py` (4 prompts), `README.md`, `CHANGELOG.md`, `tests/test_phase6.py`, `uv build` + wheel smoke test, and mandatory self-review.
+
+## Phase 6 — Report Tool, Prompts, Docs, Packaging & Mandatory Self-Review — 2026-12-09 15:07 UTC
+Gate: PASSED
+Done:
+- Implemented `out_tools.py` (`testgap_report` Markdown report with coverage vs. test strength, diff summary when run after `testgap_diff`, gaps by kind, top 10 with suggested tests, G4 test smells, measurement metadata, and optional save under `TESTGAP_REPORT_DIR`).
+- Implemented `prompts.py` (4 numbered workflow prompts: `testgap_find_weak_tests`, `testgap_before_merge`, `testgap_improve_class`, `testgap_first_run`), wired into `server.py`.
+- Completed `README.md` (verified Maven XML + Gradle `info.solidsoft.pitest:1.19.0` blocks, safety box, client configs, 15 tools, 4 prompts, configuration table, real worked example on `shop-pricing`, sibling-MCP integration, and limitations including equivalent mutants) and `CHANGELOG.md` (`1.0.0`).
+- Added `tests/test_phase6.py` verifying exact 15 tools + 4 prompts + `testgap://mutators`, `Args:` docstrings & `ToolAnnotations` on every tool, zero placeholders in `Next` lines across all tools, and `testgap_report(save=True)`.
+- Performed live stdio self-review across all tools on `shop-pricing`; improved `testgap_read_tests` repo-root inference for `Next`, `NullReturnValsMutator` / `RemoveConditionalMutator` plain-English wording in `mutators.py`, `RoundingMode` coverage in `suggest.py`, and G3 detail lines in `testgap_report`.
+- Built wheel with `uv build` (`dist/test_gap_mcp-1.0.0-py3-none-any.whl` and `.tar.gz`), installed into fresh `.venv-wheel` with pinned dependencies, and passed `scripts/smoke_stdio.py full` (`SMOKE OK (15 tools, 4 prompts, mutators OK)`).
+
+### Self-Review Checklist (Sections 6, 8, 9, 10, 11, and 12)
+- **Section 6 (Safety model):** ✅ Source repository never modified (hashed before/after tools); Maven runs only when `TESTGAP_ALLOW_BUILD=true` on a `.test-gap-workcopy`-marked copy under `TESTGAP_WORK_DIR` (skipping `.git`/`target`/`build`/`.idea`/`node_modules`/`.gradle`, preserving `.mvn/wrapper`, rejecting symlink/junction escapes and >50k files / >2 GB); hardened read-only `git` (`core.fsmonitor=false`, empty `core.hooksPath`, `--no-ext-diff`, `--no-textconv`) with ref validation; path guard on `TESTGAP_ALLOWED_ROOTS`; XML `<!ENTITY` rejection; centralized `@_guarded` redaction + 40 KB cap.
+- **Section 8 (Report readers):** ✅ JaCoCo XML (`jacoco.py`: line/branch/complexity, line ranges, CRAP, descriptor formatting, inner/lambda roll-up, entity-free `report.dtd` accepted); PIT `mutations.xml` (`pit.py`: all `DetectionStatus` values, `mutation_score` & `test_strength` verified to match PIT `1.30.2` console output, `fullMutationMatrix` `succeedingTests`/`killingTests`/`coveringTests` vs non-matrix fallback); Descartes `methods.json` (`pseudo-tested`/`partially-tested`/`tested`); Surefire/Failsafe `TEST-*.xml` (`surefire.py`: slowest 10, grouped failures, skipped, flaky, red-suite warning).
+- **Section 9 (Gaps, ranking & diff):** ✅ G1–G4 classification, Descartes authority vs PIT inference (`TESTGAP_MIN_MUTANTS`), calibrated risk ranking (`kind × (1+log2(1+cx)) × unchecked × churn × visibility`), trivial method exclusion (`TESTGAP_EXCLUDE_TRIVIAL`), `testgap_diff` (`git merge-base` + `diff --unified=0` + `head_ref` staleness).
+- **Section 10 (Mutators & suggestions):** ✅ 31-entry catalogue covering every documented PIT `DEFAULTS`/`STRONGER`/`ALL` and Descartes operator (`testgap://mutators`), verified by meta-test against all real reports; style-aware `testgap_suggest_tests` (JUnit 4/5, AssertJ/Hamcrest, `isEqualByComparingTo`, Mockito `verify`, quoted arrange lines, boundary inputs, `/* FILL IN: ... */` markers with zero guessed expected values, never writes files).
+- **Section 11 (Static test scan):** ✅ Comment/string masking, zero false `no_assertion` findings across 19 assertion styles + helpers, detects `no_assertion`, `weak_only`, `always_passes`, `swallowed_exception`, `@Disabled`/`@Ignore`, and `Thread.sleep`.
+- **Section 12 (Runners & jobs):** ✅ `JobManager` (`YYYYMMDD-HHMMSS-xxxx`, queueing, timeouts, Windows `taskkill /T /F` / POSIX `killpg` tree kill, `jobs.json` `lost` recovery); coverage `argLine` pitfall check; mutation `target_classes` guard (`*` refused without `all=True`), minimal byte-preserving `pom.xml` injection with diff, `<parseSurefireConfig>false</parseSurefireConfig>`, console summary + red-suite reporting.
+
+Tests: 49/50 passed with `TESTGAP_IT_MAVEN=1` (47 unit + 2 live Maven integration tests passed; 1 skipped: Windows `os.symlink` privilege check `[WinError 1314]` in `test_workcopy_rejects_symlink_escape`); without `TESTGAP_IT_MAVEN=1`: 47/50 passed (3 skipped: 1 Windows symlink + 2 gated Maven integration tests); wheel smoke `SMOKE OK (15 tools, 4 prompts, mutators OK)`.
+Real captures: all real fixtures under `tests/fixtures/real/` verified in Phase 2–6.
+Decisions: DEC-001 through DEC-009 recorded in `DECISIONS.md`
+Known gaps: none
+Next: Complete — ready to publish.

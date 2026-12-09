@@ -140,6 +140,21 @@ def _resolve_pit_inputs(target: Path, ctx: "GapContext") -> tuple[list[tuple[str
     return pit_items, desc_items
 
 
+def _infer_repo_root(target: Path) -> Optional[str]:
+    """Walk up from a report file/folder inside `target/` or `build/` to find the repo root."""
+    cur = target if target.is_dir() else target.parent
+    for _ in range(8):
+        if (cur / "pom.xml").is_file() or (cur / "build.gradle").is_file() or (cur / "build.gradle.kts").is_file() or (cur / ".git").exists():
+            # Keep walking up if this is a module inside a multi-module repo
+            parent = cur.parent
+            if parent != cur and ((parent / "pom.xml").is_file() or (parent / ".git").exists()):
+                cur = parent
+                continue
+            return str(cur)
+        if cur.parent == cur:
+            break
+        cur = cur.parent
+    return None
 def _resolve_surefire_files(target: Path, ctx: "GapContext") -> tuple[list[Path], str]:
     if target.is_file():
         return [target], ""
@@ -348,10 +363,8 @@ def register_report_tools(mcp: "FastMCP", ctx: "GapContext") -> None:
                     out.append(f"  • {c.time_sec:>6.3f}s  {c.classname}.{c.name}")
 
             out.append("\nNext")
-            if target.is_dir():
-                out.append("  1. " + call("testgap_find_gaps", repo_path=str(target)) + " — find covered-but-unchecked gaps")
-            else:
-                out.append("  1. " + call("testgap_find_gaps", repo_path=None) + " — inspect test gaps in the repository")
+            repo_guess = _infer_repo_root(target)
+            out.append("  1. " + call("testgap_find_gaps", repo_path=repo_guess) + " — find covered-but-unchecked gaps")
             return "\n".join(out)
 
         return await anyio.to_thread.run_sync(_work)

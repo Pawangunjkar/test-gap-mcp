@@ -372,7 +372,12 @@ def describe_mutant(mutator_name: str, report_desc: str = "", source_line: str =
             )
     if entry and entry.short_id.startswith("REMOVE_CONDITIONALS_") and code:
         return (
-            f"{entry.title.lower()} at `{code[:70]}` ({report_desc or entry.meaning})",
+            f"{entry.title.lower()} at `{code[:70]}`",
+            entry.how_to_kill,
+        )
+    if entry and entry.short_id == "NULL_RETURNS":
+        return (
+            "replaced non-null return value with `null` — assert the computed value, not just non-null",
             entry.how_to_kill,
         )
     if entry and entry.short_id == "MATH" and code:

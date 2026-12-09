@@ -402,9 +402,9 @@ def _suggest_for_method_mutants(
             # Skip boundary lines already handled unless there are non-boundary mutants on other lines
             by_line.setdefault(m.line_number, []).append(m)
 
-        # Pick up to 2 highest-value non-duplicate branch/math suggestions
+        # Pick up to 3 distinct branch/math/rounding lines so RoundingMode on return line is included
         branch_items = sorted(by_line.items())
-        for idx_b, (ln_no, mlist) in enumerate(branch_items[:2], start=1):
+        for idx_b, (ln_no, mlist) in enumerate(branch_items[:3], start=1):
             src_ln = src_lines[ln_no - 1] if 0 < ln_no <= len(src_lines) else ""
             # Check if this line is a VIP / boolean / null / RoundingMode line
             args_list = _build_param_placeholders(param_types)

@@ -26,6 +26,8 @@ from test_gap_mcp.context import GapContext
 from test_gap_mcp.gap_tools import register_gap_tools
 from test_gap_mcp.hints import call
 from test_gap_mcp.job_tools import register_job_tools
+from test_gap_mcp.out_tools import register_out_tools
+from test_gap_mcp.prompts import register_prompts
 from test_gap_mcp.report_tools import register_report_tools
 from test_gap_mcp.run_tools import register_run_tools
 from test_gap_mcp.safety import _guarded, run_tool
@@ -55,6 +57,8 @@ register_gap_tools(mcp, ctx)
 register_suggest_tools(mcp, ctx)
 register_run_tools(mcp, ctx)
 register_job_tools(mcp, ctx)
+register_out_tools(mcp, ctx)
+register_prompts(mcp, ctx)
 
 
 def _probe_binary(name: str, version_args: list[str]) -> str:
