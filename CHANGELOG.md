@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Security
+- HTTP mode on localhost rejects requests for foreign host names, so a web page cannot reach the server through DNS
+  rebinding.
+
 ## [1.0.0] - 2026-12-09
 
 ### Fixed (review before first release)
