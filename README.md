@@ -8,6 +8,8 @@ A Python **Model Context Protocol (MCP)** server that combines **JaCoCo coverage
 [![MCP Protocol](https://img.shields.io/badge/protocol-MCP-green.svg)](https://modelcontextprotocol.io/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
+**Need help with a Spring Boot application?** I do upgrades and small fixes at a fixed price: [see what I offer](https://payhip.com/pgdevtools/spring-boot-upgrades).
+
 ---
 
 ## 🛡️ Safety Model (Read This First)
